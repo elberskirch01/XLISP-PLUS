@@ -467,7 +467,7 @@ LVAL xassoc()
 LOCAL VOID NEAR nsub1(tree, args)
 LVAL FAR *tree; struct nsubargs *args;
 {
-    LVAL pair;
+    LVAL pair = NULL;   /* RE2026 */
     FIXTYPE n=0;
 
 tailrecursion:

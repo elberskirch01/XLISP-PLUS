@@ -877,7 +877,7 @@ extern char *stackbase;
 #undef MEDMEM
 #define remove unlink   /* not all Unix systems have remove */
 #ifdef FILETABLE
-extern int osopen();
+extern int osopen(const char * name, const char * mode);
 #define OSAOPEN osopen
 #define OSBOPEN osopen
 /* use default FILETABLE declaration for OSCLOSE */

@@ -333,7 +333,11 @@ FILEP osaopen(const char *name, const char *mode)
           if (mode[strlen(mode)-1]=='b') strcat(filetab[i].reopenmode, "b");
      }
      else strcpy(filetab[i].reopenmode, mode);
-
+#if 0
+    printf ("dbgx osaopen filetab=%p, i=%d, fp=%p\n",
+	    filetab, i, filetab[i].fp
+		);
+#endif
      return i;
 }
 

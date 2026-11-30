@@ -1703,8 +1703,10 @@ FIXTYPE count;
 int colon, atsign;
 {
     LVAL lfmt, args, alist;
-    LVAL *oldargv, *oldsp;
-    int oldargc, once;
+    LVAL *oldargv = NULL; /* RE2026: Initialization added. */
+    LVAL *oldsp = NULL;
+    int oldargc = 0; /* RE2026: Initialization added. */
+    int once;
     int npp;              /* number of prefix parameters */
     FIXTYPE pp[MAXNPP];   /* list of prefix parameters */
     int tcolon, tatsign;

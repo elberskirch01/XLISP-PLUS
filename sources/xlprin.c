@@ -13,8 +13,9 @@ LOCAL VOID NEAR putqstring _((LVAL fptr, LVAL str));
 LOCAL VOID NEAR putatm _((LVAL fptr, char *tag, LVAL val));
 LOCAL VOID NEAR putsubr _((LVAL fptr, char *tag, LVAL val));
 LOCAL VOID NEAR putclosure _((LVAL fptr, LVAL val));
+#ifndef XLIFIX64
 LOCAL VOID NEAR putfixnum _((LVAL fptr, FIXTYPE n));
-#ifdef XLIFIX64
+#else
 LOCAL VOID NEAR putfixnum64 _((LVAL fptr, FIXTYPE64 n));
 #endif
 #ifdef BIGNUMS
@@ -663,8 +664,7 @@ LOCAL VOID NEAR putclosure(fptr,val)
 }
 
 
-
-
+#ifndef XLIFIX64
 /* putfixnum - output a fixnum */
 LOCAL VOID NEAR putfixnum(fptr,n)
   LVAL fptr; FIXTYPE n;
@@ -696,7 +696,7 @@ LOCAL VOID NEAR putfixnum(fptr,n)
     xlputstr(fptr,buf);
 }
 
-#ifdef XLIFIX64
+#else
 /* putfixnum - output a fixnum */
 LOCAL VOID NEAR putfixnum64(fptr,n)
   LVAL fptr; FIXTYPE64 n;

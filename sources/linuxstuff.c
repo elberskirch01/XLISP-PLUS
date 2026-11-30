@@ -123,7 +123,6 @@ LVAL xgetkey(void) {
 LVAL
 xsystem(void)
 {
-    char *          getenv();
     char           *comstr;
     LVAL            command;
     int             result;
@@ -190,8 +189,6 @@ char *stackbase;
 /* -- osinit - initialize */
 VOID osinit(char *banner)
 {
-        char *getenv();
-
 #ifdef STSZ
 	char foo;
 	stackbase = &foo;
@@ -335,7 +332,7 @@ int getslot()
 
 
 FILEP osopen(name, mode)
-  char *name, *mode;
+  const char *name, *mode;
 {
     int i=getslot();
     char namebuf[FNAMEMAX+1];
@@ -379,7 +376,6 @@ void osclose(f)
 /* ospopen - open using a search path */
 FILEP ospopen(char *name, int ascii)
 {
-    char *getenv();
     FILEP fp;
     char *path = getenv(PATHNAMES);
     char *newnamep;

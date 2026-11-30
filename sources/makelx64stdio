@@ -9,12 +9,12 @@ xlmath.o xlobj.o xlpp.o xlprin.o xlread.o xlstr.o xlsubr.o \
 xlsym.o xlsys.o lxstdiostuff.o xlseq.o xlstruct.o xlftab.o xlmath2.o \
 xlmath3.o xlbignum.o
 
-CFLAGS = -O3 -Wall -DLINUX -DXLSTDIO -DXLPTR64 \
+CFLAGS = -g -Og -Wall -Wno-old-style-definition -Wno-char-subscripts \
+   -DLINUX -DXLSTDIO -DXLPTR64 \
    -DXLIFIX64 -DXLADAPT64CFG="\"lx64stdio"\" -DSTSZ=8192000
 
 xlisp: $(OBJ)
-	$(CC) -o xlisp $(OBJ) -lm
-	strip xlisp
+	$(CC) -g -o xlisp $(OBJ) -lm
 
 $(OBJ): xlisp.h 
 
