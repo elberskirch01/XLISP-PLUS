@@ -227,7 +227,6 @@ int xlirestore(fname)
 #endif
 
     /* read each node */
-    printf ("ralfx off=%lu\n",off);
     while ((type = OSGETC_LOG(fp,OSIO_NTYPE)) >= 0) {
         switch (type) {
         case FREE:
@@ -251,7 +250,6 @@ int xlirestore(fname)
         default:
             readnode(type,cviptr(off));
             off++;
-	    printf ("ralfx off=%lu\n",off);
             break;
         }
     }
