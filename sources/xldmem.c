@@ -167,7 +167,7 @@ LVAL cvstring(str)
     LVAL val;
     xlsave1(val);
     val = newnode(STRING);
-    val->n_strlen = strlen(str);
+    val->n_strlen = (unsigned) strlen(str);
     val->n_string = stralloc(getslength(val)+1);
     strcpy((char *)getstring(val),str);
     xlpop();

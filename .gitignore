@@ -4,6 +4,7 @@ sources/xlisp
 sources/xlisp.exe
 *.bak
 *~
+*.out
 
 
 # Code-RAG local index files (written by bld; machine-local, not part of the project)

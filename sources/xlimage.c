@@ -90,7 +90,7 @@ int xlisave(fname)
             case CONS:
             case USTREAM:
                 setoffset();
-                OSPUTC(p->n_type,fp);
+                OSPUTC_LOG(p->n_type,fp,OSIO_NTYPE);
                 writeptr(cvoptr(car(p)));
                 writeptr(cvoptr(cdr(p)));
                 foff++;
@@ -103,7 +103,7 @@ int xlisave(fname)
     }
 
     /* write the terminator */
-    OSPUTC(FREE,fp);
+    OSPUTC_LOG(FREE,fp,OSIO_NTYPE);
     writeptr((OFFTYPE)0);
 
     /* write out data portion of SYMBOL/VECTOR/OBJECT/STRING/CLOSURE nodes */
@@ -127,19 +127,19 @@ int xlisave(fname)
 #ifdef BIGNUMS
             case BIGNUM:
                 max = (getbignumsize(p)+1)*sizeof(BIGNUMDATA);
-                OSWRITE(getbignumarray(p),1,max,fp);
+                OSWRITE_LOG(getbignumarray(p),1,max,fp,OSIO_BIGNUM);
                 break;
 #endif
             case STRING:
                 max = getslength(p)+1;
-                OSWRITE(getstring(p),1,max,fp);
+                OSWRITE_LOG(getstring(p),1,max,fp,OSIO_STRING);
                 break;
 #ifdef FILETABLE
             case STREAM:
                 if (getfile(p) > CONSOLE ) {
-                    OSWRITE(filetab[getfile(p)].tname,1,FNAMEMAX,fp);
+                    OSWRITE_LOG(filetab[getfile(p)].tname,1,FNAMEMAX,fp,OSIO_FILNAM);
                     *(long *)buf = OSTELL(getfile(p));
-                    OSWRITE(buf,1,sizeof(long),fp);
+                    OSWRITE_LOG(buf,1,sizeof(long),fp,OSIO_FILPOS);
                 }
                 break;
 #endif
@@ -227,7 +227,8 @@ int xlirestore(fname)
 #endif
 
     /* read each node */
-    while ((type = OSGETC(fp)) >= 0) {
+    printf ("ralfx off=%lu\n",off);
+    while ((type = OSGETC_LOG(fp,OSIO_NTYPE)) >= 0) {
         switch (type) {
         case FREE:
             if ((off = readptr()) == (OFFTYPE)0)
@@ -250,6 +251,7 @@ int xlirestore(fname)
         default:
             readnode(type,cviptr(off));
             off++;
+	    printf ("ralfx off=%lu\n",off);
             break;
         }
     }
@@ -282,7 +284,7 @@ done:
             if ((p->n_string = (char *)MALLOC(max)) == NULL)
                 xlfatal("insufficient memory - string");
             total += (long)max;
-            if (OSREAD(getstring(p),1,max,fp) != max)
+            if (OSREAD_LOG(getstring(p),1,max,fp, OSIO_STRING) != max)
                 xlfatal("image file corrupted");
             break;
 #ifdef BIGNUMS
@@ -291,7 +293,7 @@ done:
             if ((p->n_vdata = (LVAL *)MALLOC(max)) == NULL)
                 xlfatal("insufficient memory - bignum");
             total += (long)max;
-            if (OSREAD(getbignumarray(p),1,max,fp)!=max)
+            if (OSREAD_LOG(getbignumarray(p),1,max,fp,OSIO_BIGNUM)!=max)
                 xlfatal("image file corrupted");
             break;
 #endif
@@ -301,8 +303,8 @@ done:
                 unsigned long fpos;
                 FILEP f;
 
-                if (OSREAD(buf, 1, FNAMEMAX, fp) != FNAMEMAX ||
-                    OSREAD(&fpos, 1, sizeof(long), fp) != sizeof(long))
+                if (OSREAD_LOG(buf, 1, FNAMEMAX, fp,OSIO_FILNAM) != FNAMEMAX ||
+                    OSREAD_LOG(&fpos, 1, sizeof(long), fp,OSIO_FILPOS) != sizeof(long))
                         xlfatal("image file corrupted");
                 /* open file in same type, file must exist to succeed */
                 f = ((p->n_sflags & S_BINARY)? OSBOPEN : OSAOPEN)
@@ -384,7 +386,7 @@ LOCAL VOID NEAR freeimage()
 LOCAL VOID NEAR setoffset()
 {
     if (off != foff) {
-        OSPUTC(FREE,fp);
+        OSPUTC_LOG(FREE,fp,OSIO_NTYPE);
         writeptr(off);
         foff = off;
     }
@@ -394,47 +396,47 @@ LOCAL VOID NEAR setoffset()
 LOCAL VOID NEAR writenode(node)
   LVAL node;
 {
-    OSPUTC(node->n_type,fp);
-    OSWRITE(&node->n_info, sizeof(union ninfo), 1, fp);
+    OSPUTC_LOG(node->n_type,fp,OSIO_NTYPE);
+    OSWRITE_LOG(&node->n_info, sizeof(union ninfo), 1, fp,OSIO_NINFO);
 #ifdef ALIGN32
-    if (node->n_type == SYMBOL) OSPUTC(node->n_spflags,fp);
+    if (node->n_type == SYMBOL) OSPUTC_LOG(node->n_spflags,fp,OSIO_SPFLAGS);
 #endif
     foff++;
 }
 
 /* writeptr - write a pointer to a file */
-LOCAL VOID NEAR writeptr(off)
-  OFFTYPE off;
+LOCAL VOID NEAR writeptr(loff)
+  OFFTYPE loff;
 {
-    OSWRITE(&off, sizeof(OFFTYPE), 1, fp);
+    OSWRITE_LOG(&loff, sizeof(OFFTYPE), 1, fp,OSIO_OFFTYPE);
 }
 
 /* readnode - read a node */
 LOCAL VOID NEAR readnode(type,node)
   int type; LVAL node;
 {
-     node->n_type = (char) type;
-    if (OSREAD(&node->n_info, sizeof(union ninfo), 1, fp) != 1)
+    node->n_type = (char) type;
+    if (OSREAD_LOG(&node->n_info, sizeof(union ninfo), 1, fp, OSIO_NINFO) != 1)
         xlfatal("image file corrupted");
 #ifdef ALIGN32
-    if (type == SYMBOL) node->n_spflags = (char) OSGETC(fp);
+    if (type == SYMBOL) node->n_spflags = (char) OSGETC_LOG(fp,OSIO_SPFLAGS);
 #endif
 }
 
 /* readptr - read a pointer */
 LOCAL OFFTYPE NEAR readptr()
 {
-    OFFTYPE off;
-    if(OSREAD(&off, sizeof(OFFTYPE), 1, fp) != 1)
+    OFFTYPE loff;
+    if(OSREAD_LOG(&loff, sizeof(OFFTYPE), 1, fp,OSIO_OFFTYPE) != 1)
         xlfatal("image file corrupted");
-    return (off);
+    return (loff);
 }
 
 /* cviptr - convert a pointer on input */
 LOCAL LVAL NEAR cviptr(o)
   OFFTYPE o;
 {
-    OFFTYPE off = (OFFTYPE)2;
+    OFFTYPE loff = (OFFTYPE)2;
     OFFTYPE numnodes;
     SEGMENT *seg;
 
@@ -443,7 +445,7 @@ LOCAL LVAL NEAR cviptr(o)
         return (NIL);
 
     /* Check lower limit of o */
-    if (o < off) {
+    if (o < loff) {
         xlerror ("Input offset below start offset.", NIL);
 	return (NIL);
 	}
@@ -456,37 +458,37 @@ LOCAL LVAL NEAR cviptr(o)
     
     /* compute a pointer for this offset */
     for (seg = segs; seg != NULL; seg = seg->sg_next) {
-        assert (o >= off);
-        if ((o - off) < (OFFTYPE)seg->sg_size)
-            return (seg->sg_nodes + (unsigned int)(o - off));
-        off += (OFFTYPE)seg->sg_size;
+        assert (o >= loff);
+        if ((o - loff) < (OFFTYPE)seg->sg_size)
+            return (seg->sg_nodes + (unsigned int)(o - loff));
+        loff += (OFFTYPE)seg->sg_size;
     }
 
     /* create new segments if necessary */
     for (;;) {
 
         /* Calculate maximum remaing OFFTYPE range. */
-	if ((MAXOFFTYPE - anodes) >= off) {
+	if ((MAXOFFTYPE - anodes) >= loff) {
 	   numnodes = anodes;
 	} else {
-	    numnodes = (MAXOFFTYPE - off);
+	    numnodes = (MAXOFFTYPE - loff);
 	}
 
-    /* create the next segment */
+        /* create the next segment */
         if ((seg = newsegment(numnodes)) == NULL)
             xlfatal("insufficient memory - segment");
 
 
-    /* check to see if the offset is in this segment */
-	assert (o >= off);
-        if ((o - off) < (OFFTYPE)seg->sg_size)
-            return (seg->sg_nodes + (unsigned int)(o - off));
-	/* Check upper limit of off */
-	if ((MAXOFFTYPE - (OFFTYPE) seg->sg_size) < off) {
+        /* check to see if the offset is in this segment */
+	assert (o >= loff);
+        if ((o - loff) < (OFFTYPE)seg->sg_size)
+            return (seg->sg_nodes + (unsigned int)(o - loff));
+	/* Check upper limit of loff */
+	if ((MAXOFFTYPE - (OFFTYPE) seg->sg_size) < loff) {
 	    xlfatal ("Too many nodes in segments.");
 	    return (0);
 	    }
-        off += (OFFTYPE)seg->sg_size;
+        loff += (OFFTYPE)seg->sg_size;
     }
 }
 
@@ -494,7 +496,7 @@ LOCAL LVAL NEAR cviptr(o)
 LOCAL OFFTYPE NEAR cvoptr(p)
   LVAL p;
 {
-    OFFTYPE off = (OFFTYPE)2;
+    OFFTYPE loff = (OFFTYPE)2;
     SEGMENT *seg;
 #ifdef XLPTR64
     unsigned long long np = CVPTR(p);
@@ -512,18 +514,18 @@ LOCAL OFFTYPE NEAR cvoptr(p)
             np <  CVPTR(&seg->sg_nodes[seg->sg_size])) {
 	    OFFTYPE segoff = ((np-CVPTR(seg->sg_nodes))/sizeof(struct node));
 	    /* Check upper limit of off */
-	        if ((MAXOFFTYPE - segoff) < off) {
+	        if ((MAXOFFTYPE - segoff) < loff) {
 	            xlfatal ("Too many nodes in segments.");
 	           return (0);
 	            }
-                return (off + segoff);
+                return (loff + segoff);
 		}
 	/* Check upper limit of off */
-	if ((MAXOFFTYPE - (OFFTYPE) seg->sg_size) < off) {
+	if ((MAXOFFTYPE - (OFFTYPE) seg->sg_size) < loff) {
 	    xlfatal ("Too many nodes in segments.");
 	    return (0);
 	    }
-            off += (OFFTYPE)seg->sg_size;
+            loff += (OFFTYPE)seg->sg_size;
     }
 
     /* pointer not within any segment */

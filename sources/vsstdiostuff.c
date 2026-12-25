@@ -49,7 +49,6 @@
 #endif
 #include <commdlg.h>
 #include <shellapi.h>
-#include "xlispwin.h"
 
 #ifdef TIMES
 unsigned long kbdtime;
@@ -192,6 +191,20 @@ xsystem(void)
 
 char *stackbase;
 
+#ifdef BIGNUMS
+/* We need this because the one that Borland supplies doesn't work for
+    exp values out of range */
+unsigned char infp[8] = {0,0,0,0,0,0,0xf0, 0x7f};
+unsigned char infn[8] = {0,0,0,0,0,0,0xf0, 0xff};
+
+double myldexp(double val, int exp) {
+    if (exp > DBL_MAX_EXP)
+        return (val > 0 ? *(double *)&infp : *(double *)&infn);
+    if (exp < DBL_MIN_EXP) return 0.0;
+    return ldexp(val, exp);
+}
+#endif
+
 /* -- osinit - initialize */
 VOID osinit(char *banner)
 {
@@ -265,8 +278,6 @@ long osrand(rseed)
 }
 
 #ifdef FILETABLE
-extern VOID gc();
-
 int truename(char *name, char *rname)
 {
      int i;
@@ -287,23 +298,7 @@ int truename(char *name, char *rname)
      return TRUE;
 }
 
-int getslot()
-{
-    int i=0;
-    
-    for (; i < FTABSIZE; i++)   /* look for available slot */
-        if (filetab[i].fp == NULL) return i;
-    
-    gc();   /* is this safe??????? */
-
-    for (; i < FTABSIZE; i++) /* try again -- maybe one has been freed */
-        if (filetab[i].fp == NULL) return i;
-
-    xlfail("too many open files");
-    
-    return 0;   /* never returns */
-}
-
+#if 0
 FILEP osaopen(const char *name, const char *mode)
 {
      int i=getslot();
@@ -333,14 +328,9 @@ FILEP osaopen(const char *name, const char *mode)
           if (mode[strlen(mode)-1]=='b') strcat(filetab[i].reopenmode, "b");
      }
      else strcpy(filetab[i].reopenmode, mode);
-#if 0
-    printf ("dbgx osaopen filetab=%p, i=%d, fp=%p\n",
-	    filetab, i, filetab[i].fp
-		);
-#endif
      return i;
 }
-
+#endif
 
 FILEP osbopen(const char *name, const char *mode)
 {
@@ -348,7 +338,7 @@ FILEP osbopen(const char *name, const char *mode)
 
     strcpy(bmode,mode); strcat(bmode,"b");  
 
-    return osaopen(name, bmode);
+    return OSAOPEN (name, bmode);
 }
 
 #if 0
@@ -380,6 +370,7 @@ FILEP osopen(name, mode)
 }
 #endif
 
+#if 0
 void osclose(f)
   FILEP f;
 {
@@ -391,7 +382,8 @@ void osclose(f)
     filetab[f].tname = NULL;
     filetab[f].fp = NULL;
 }
-    
+#endif
+
 #endif
 
 #ifdef PATHNAMES
