@@ -48,7 +48,7 @@ VOID usage _((void)) {
     longjmp(exit_xlisp, 2);
 }
 
-#ifdef FILETABLE
+#if defined(FILETABLE) && !defined(XLFILTAB_SEPARATED)
 #ifdef ANSI
 static void init_filetab(void)  /* dynamic initialization of filetab for all
                                versions added 3/98. Previously it was coded

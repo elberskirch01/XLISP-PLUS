@@ -1909,7 +1909,8 @@ LVAL xfexpt(V)
 LVAL xatan(V)
 {
   LVAL lnum, ldenom;
-  dcomplex cnum, cval;
+  dcomplex cnum = {0.0, 0.0};   /* RE2026: Initialization added. */
+  dcomplex cval;
   dcomplex cdenom = {0.0, 0.0}; /* RE2026: Initialization added. */
 
   lnum = xlgetarg();

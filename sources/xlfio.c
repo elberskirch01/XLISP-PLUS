@@ -1452,8 +1452,8 @@ int     fixnum;         /* type D, O or X */
         bufr = cvtbignumstr(val, (int)radix);
         if (atsign && getbignumsign(val)) atsign = 0; /* add leading "+"? */
 	if (mincol > 0) {   /* need to fill */
-		i = (int)mincol - atsign - STRLEN(bufr);
-		if (colon) i -= (STRLEN(bufr)-1)/commacount;
+		i = (int) (mincol - atsign - STRLEN(bufr));
+		if (colon) i -= (int) ((STRLEN(bufr)-1)/commacount);
             while (i-- > 0)
 		    xlputc(stream,fillchar);
         }
@@ -1523,8 +1523,8 @@ int     fixnum;         /* type D, O or X */
         }
     }
     if (mincol > 0) {   /* need to fill */
-	    i = (int)mincol - strlen(buf);
-	    if (colon) i -= (strlen(buf)-1)/commacount;
+	    i = (int) (mincol - strlen(buf));
+	    if (colon) i -= (int) ((strlen(buf)-1)/commacount);
 	    while ( i-- > 0)
 		    xlputc(stream,fillchar);
     }
@@ -1703,8 +1703,10 @@ FIXTYPE count;
 int colon, atsign;
 {
     LVAL lfmt, args, alist;
-    LVAL *oldargv, *oldsp;
-    int oldargc, once;
+    LVAL *oldargv = NULL; /* RE2026: Initialization added. */
+    LVAL *oldsp = NULL;
+    int oldargc = 0; /* RE2026: Initialization added. */
+    int once;
     int npp;              /* number of prefix parameters */
     FIXTYPE pp[MAXNPP];   /* list of prefix parameters */
     int tcolon, tatsign;

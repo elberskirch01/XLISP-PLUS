@@ -328,6 +328,8 @@
 /* CREATE_UPDATE Open mode for create update ("w+") */
 /* CLOSED       Closed file, or return value when open fails (NULL) */
 /* OSGETC       Binary/text Character read (fgetc) */
+/* OSIODBG      OS IO Debug flag */
+/* OSIONOTDIRECT OS IO call not by macro but function */
 /* OSPUTC       Binary/text Character write (fputc) */
 /* OSREAD       Binary read of file (fread) */
 /* OSWRITE      Binary write of file (fwrite) */
@@ -578,7 +580,29 @@ extern char *stackbase;
 double myldexp(double, int);
 #endif
 #undef MEDMEM
+#if 1
+extern int truename(char *name, char *rname);
+extern int osopen(const char * name, const char * mode);
+#define OSAOPEN osopen
+/* use default FILETABLE declaration for OSCLOSE */
+#endif
+#ifdef XLPTR64
+#define AFMT            "%llx"
+#define AFMTTYPE        unsigned long long
+#define CVPTR(x)        ((unsigned long long)(x))
 #else
+#define AFMT            "%lx"
+#define AFMTTYPE        unsigned long
+#define CVPTR(x)        ((((unsigned long)(x) >> 16) << 4) + ((unsigned) x))
+#endif
+#ifdef XLOFFTYPE64
+#define OFFTYPE unsigned long long
+#define OFFFMT "%llu"
+#else
+#define OFFTYPE unsigned long
+#define OFFFMT "%lu"
+#endif
+#else /* WIN32 */
 #ifdef STSZ
 /* MSC seems to suck up alot of stack for system use -- set the
     stack size 1k larger than STSZ */
@@ -611,9 +635,9 @@ extern char *stackbase;
 #ifndef FILETABLE
 #define OSBOPEN osbopen /* special mode for binary files */
 extern FILE * _cdecl osbopen(const char *name, const char *mode);   /* open binary file */
-#endif
+#endif /* not FILETABLE */
 #undef MEDMEM       /* Except for Windows, in the future */
-#endif
+#endif /* WIN32 */
 #ifdef XLSTDIO
 #undef GRAPHICS
 #endif
@@ -747,6 +771,7 @@ extern int osopen();
 #define STRMAX MAXPATHLEN   /* TAA Mod so buffer will be big enough */
 #endif
 
+/* Platform MACOSX begin */
 /* Apple Mac OS X 10.5 or 10.6 */
 /* Did define UNIX and BSD */
 #ifdef MACOSX
@@ -821,8 +846,9 @@ extern int osopen();
 #define C_END2 (326) /* Xterm */
 #define C_EOF (4)
 #include <unistd.h>
-#endif
+#endif /* MACOSX */
 
+/* Platform LINUX begin */
 /* Linux */
 #ifdef LINUX
 #include <unistd.h>
@@ -845,8 +871,8 @@ extern char *stackbase;
 #define ADEPTH (STSZ/44)
 #define GCSTMARGIN (5000) 
 #define MARGLO (4000)     
-#endif
-#endif
+#endif /* __X86_X64__ */
+#endif /* STSz */
 #define VSSIZE 20000
 #define NNODES 10000
 #define ALIGN32
@@ -859,7 +885,18 @@ extern char *stackbase;
 #define AFMTTYPE        unsigned long
 #define CVPTR(x)        ((unsigned long)(x))
 #endif
+#ifdef XLOFFTYPE64
+#define OFFTYPE unsigned long long
+#define OFFFMT "%llu"
+#else
+#ifdef __x86_64__
+#define OFFTYPE unsigned int
+#define OFFFMT "%u"
+#else
 #define OFFTYPE                 unsigned long    /* TAA Added 2/94 */
+#define OFFFMT "%lu"
+#endif /* __X86_X64__ */
+#endif /* XLOFFTYPE64 */
 #ifndef SEEK_SET
 #define SEEK_SET                0
 #endif
@@ -877,7 +914,8 @@ extern char *stackbase;
 #undef MEDMEM
 #define remove unlink   /* not all Unix systems have remove */
 #ifdef FILETABLE
-extern int osopen();
+extern int truename(char *name, char *rname);
+extern int osopen(const char * name, const char * mode);
 #define OSAOPEN osopen
 #define OSBOPEN osopen
 /* use default FILETABLE declaration for OSCLOSE */
@@ -901,6 +939,7 @@ extern int osopen();
 #define C_EOF (4)
 #endif /* LINUX */
 
+/* Platform IBM/370 SASC */
 /* IBM/370 implementations using the SAS/C compiler */
 #ifdef __SASC__
 #define VOID void
@@ -937,6 +976,7 @@ extern int osopen();
 #define STRMAX MAXPATHLEN
 #endif /* __SASC__ */
 
+/* Platform AMIGA begin */
 /* Amiga Lattice 5.04 (From Hume Smith) */
 #ifdef AMIGA
 #define EDEPTH 4000
@@ -953,7 +993,7 @@ extern int osopen();
 #undef ASCII8
 #endif /* AMIGA */
 
-
+/* Platform "Other Systems" begin */
 
 /*>>>>>>> For other systems -- You are on your own! */
 
@@ -977,6 +1017,27 @@ extern int osopen();
 #define STDIN (0)
 #define STDOUT (1)
 #define CONSOLE (2)
+
+/* OS IO Debugging */
+#define OSIOTYPE int
+#define OSIO_TYPE 7
+#define OSIO_OFFTYPE 1
+#define OSIO_SPFLAGS 2
+#define OSIO_BIGNUM 3
+#define OSIO_STRING 4
+#define OSIO_FILNAM 5
+#define OSIO_FILPOS 6
+#define OSIO_NTYPE 7
+#define OSIO_NINFO 8
+#define OSIO_BYTE 9
+
+#ifndef XLFILTAB_SEPARATED
+#define GETFP_FILETAB(f) (filetab[(f)].fp)
+#else
+#define GETFP_FILETAB(f) getfp_filetab(f)
+extern VOID init_filetab _((VOID));
+extern FILE * getfp_filetab (FILEP f);
+#endif
 #ifndef OSAOPEN
 #define OSAOPEN osaopen
 extern FILEP osaopen(const char *name, const char *mode);
@@ -986,32 +1047,104 @@ extern FILEP osaopen(const char *name, const char *mode);
 extern FILEP osbopen(const char *name, const char *mode);
 #endif
 #ifndef OSGETC
-#define OSGETC(f) fgetc(filetab[f].fp)
+#ifndef OSIONOTDIRECT
+#define OSGETC(f) fgetc(GETFP_FILETAB(f))
+#else
+#define OSGETC(f) osgetc(f)
+extern int osgetc (FILEP f);
+#endif
+#endif
+#ifndef OSGETC_LOG
+#ifndef OSIONOTDIRECT
+#define OSGETC_LOG(f,t) fgetc(GETFP_FILETAB(f))
+#else
+#ifndef OSIODBG
+#define OSGETC_LOG(f,t) osgetc(f)
+extern int osgetc (FILEP f);
+#else
+#define OSGETC_LOG(f,t) osgetc_log(f,t,__FILE__,__LINE__)
+extern int osgetc_log (FILEP f, OSIOTYPE t, char * file, int line);
+#endif
+#endif
 #endif
 #ifndef OSPUTC
-#define OSPUTC(i,f) fputc(i,filetab[f].fp)
+#ifndef OSIONOTDIRECT
+#define OSPUTC(i,f) fputc(i,GETFP_FILETAB(f))
+#else
+#define OSPUTC(i,f) osputc(i,f)
+extern int osputc (int i, FILEP f);
+#endif
+#endif
+#ifndef OSPUTC_LOG
+#ifndef OSIONOTDIRECT
+#define OSPUTC_LOG(i,f,t) fputc(i,GETFP_FILETAB(f))
+#else
+#ifndef OSIODBG
+#define OSPUTC_LOG(i,f,t) osputc(i,f)
+extern int osputc (int i, FILEP f);
+#else
+#define OSPUTC_LOG(i,f,t) osputc_log(i,f,t,__FILE__,__LINE__)
+extern int osputc_log (int i, FILEP f, OSIOTYPE t, char * file, int line);
+#endif
+#endif
 #endif
 #ifndef OSREAD
-#define OSREAD(x,y,z,f) fread(x,y,z,filetab[f].fp)
+#ifndef OSIONOTDIRECT
+#define OSREAD(x,y,z,f) fread(x,y,z,GETFP_FILETAB(f))
+#else
+#define OSREAD(x,y,z,f) osread(x,y,z,f)
+extern size_t osread (void * x, size_t y, size_t z, FILEP f);
+#endif
+#endif
+#ifndef OSREAD_LOG
+#ifndef OSIONOTDIRECT
+#define OSREAD_LOG(x,y,z,f,t) fread(x,y,z,GETFP_FILETAB(f))
+#else
+#ifndef OSIODBG
+#define OSREAD_LOG(x,y,z,f,t) osread(x,y,z,f)
+extern size_t osread (void * x, size_t y, size_t z, FILEP f);
+#else
+#define OSREAD_LOG(x,y,z,f,t) osread_log(x,y,z,f,t,__FILE__,__LINE__)
+extern size_t osread_log (void * x, size_t y, size_t z, FILEP f, OSIOTYPE t, char * file, int line);
+#endif
+#endif
 #endif
 #ifndef OSWRITE
-#define OSWRITE(x,y,z,f) fwrite(x,y,z,filetab[f].fp)
+#ifndef OSIONOTDIRECT
+#define OSWRITE(x,y,z,f) fwrite(x,y,z,GETFP_FILETAB(f))
+#else
+#define OSWRITE(x,y,z,f) oswrite(x,y,z,f)
+extern size_t oswrite (void * x, size_t y, size_t z, FILEP f);
+#endif
+#endif
+#ifndef OSWRITE_LOG
+#ifndef OSIONOTDIRECT
+#define OSWRITE_LOG(x,y,z,f,t) fwrite(x,y,z,GETFP_FILETAB(f))
+#else
+#ifndef OSIODBG
+#define OSWRITE_LOG(x,y,z,f,t) oswrite(x,y,z,f)
+extern size_t oswrite (void * x, size_t y, size_t z, FILEP f);
+#else
+#define OSWRITE_LOG(x,y,z,f,t) oswrite_log (x,y,z,f,t,__FILE__,__LINE__)
+extern size_t oswrite_log (void * x, size_t y, size_t z, OSIOTYPE t, FILEP f, char * file, int line);
+#endif
+#endif
 #endif
 #ifndef OSCLOSE
 #define OSCLOSE osclose
 extern VOID osclose _((int i)); /* we must define this */
 #endif
 #ifndef OSSEEK
-#define OSSEEK(f,loc) fseek(filetab[f].fp,loc,SEEK_SET)
+#define OSSEEK(f,loc) fseek(GETFP_FILETAB(f),loc,SEEK_SET)
 #endif
 #ifndef OSSEEKEND
-#define OSSEEKEND(f) fseek(filetab[f].fp,0L,SEEK_END)
+#define OSSEEKEND(f) fseek(GETFP_FILETAB(f),0L,SEEK_END)
 #endif
 #ifndef OSSEEKCUR
-#define OSSEEKCUR(f,loc) fseek(filetab[f].fp,loc,SEEK_CUR)
+#define OSSEEKCUR(f,loc) fseek(GETFP_FILETAB(f),loc,SEEK_CUR)
 #endif
 #ifndef OSTELL
-#define OSTELL(f) ftell(filetab[f].fp)
+#define OSTELL(f) ftell(GETFP_FILETAB(f))
 #endif
 #endif
 
@@ -1879,7 +2012,7 @@ extern VOID wrapupXlisp _((void));          /* relinquish memory, quit */
 #define XLADAPT64CFG "Original 3.5"
 #endif
 
-extern int checkfeatures _((LVAL arg, int which));  /* features featuure */
+extern int checkfeatures _((LVAL arg, int which));  /* features feature */
 
 extern int getslot _((void));	/* UNIX/Linux/Mac OS X */
 

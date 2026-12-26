@@ -293,9 +293,10 @@ LVAL xmapinto() {return map(TRUE);}
 LOCAL LVAL NEAR xlmapwhile(cond)
 int cond;
 {
-    int exitcond;
+    int exitcond = 0;   /* RE2026 */
     FRAMEP newfp;
-    LVAL fun, lists, val, last, x, y;
+    LVAL fun, lists, last, x, y;
+    LVAL val = NULL;   /* RE2026 */
     unsigned len,temp,i;
     int argc;
     
@@ -776,7 +777,8 @@ LVAL xreverse()
 LOCAL LVAL NEAR remif(tresult,expr)
   int tresult,expr;
 {
-    LVAL x,seq,fcn,val,next;
+    LVAL x = NULL; /* RE2026 */
+    LVAL seq,fcn,val,next;
     LVAL last=NULL;
     unsigned i,j,l;
     unsigned start,end;
@@ -1058,7 +1060,8 @@ LVAL xremove()
 LOCAL LVAL NEAR delif(tresult,expr)
   int tresult,expr;
 {
-    LVAL x,seq,fcn,last,val;
+    LVAL x = NULL; /* RE2026: Initialization added. */
+    LVAL seq,fcn,last,val;
     unsigned i,j,l;
     unsigned start,end;
 
@@ -1381,7 +1384,8 @@ LVAL xdelete()
 LOCAL LVAL NEAR substituteif(tresult,expr)
   int tresult,expr;
 {
-    LVAL x,seq,fcn,val,next,repl;
+    LVAL x = NULL; /* RE2026 */
+    LVAL seq,fcn,val,next,repl;
     LVAL last=NULL;
     char ch = 0; /* RE2026: Initialization added. */
     unsigned i,j,l;
@@ -1675,7 +1679,8 @@ LVAL xsubstitute()
 LOCAL LVAL NEAR nsubstituteif(tresult,expr)
   int tresult,expr;
 {
-    LVAL x,seq,fcn,val,repl;
+    LVAL x = NULL; /* RE2026: Initialziation added. */
+    LVAL seq,fcn,val,repl;
     char ch = 0; /* RE2026: Initialization added. */
     unsigned i,j,l;
     unsigned start,end;
@@ -1959,7 +1964,7 @@ LOCAL LVAL NEAR xlkitchensink(ftype,tresult,expr)
   int ftype,tresult,expr;
 {
     LVAL seq, fcn;          /* sequence and function */
-    LVAL x;                 /* expression (when expr is TRUE) */
+    LVAL x = NULL;                 /* expression (when expr is TRUE) */
     unsigned start, end;    /* start and end positions */
     unsigned counter=0;     /* for CNTFCN */
     unsigned count;         /* for POSFCN */

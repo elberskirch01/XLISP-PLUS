@@ -8,6 +8,7 @@
 
 #ifdef SAVERESTORE
 
+#define XLWKSVERIFYOFFSET 0
 #define FILENIL  ((OFFTYPE)0)   /* value of NIL in a file */
 
 /* external variables from dldmem.c */
@@ -91,7 +92,7 @@ int xlisave(fname)
     gc();
 
     /* write out size of ftab (used as validity check) TAA MOD */
-    writeptr((OFFTYPE)(ftabsize+1));
+    writeptr((OFFTYPE)(ftabsize+XLWKSVERIFYOFFSET));
 
     /* write out the pointer to the unbound marker TAA MOD 1/93 */
     writeptr(cvoptr(s_unbound));
@@ -126,7 +127,7 @@ int xlisave(fname)
             case CONS:
             case USTREAM:
                 setoffset();
-                OSPUTC(p->n_type,fp);
+                OSPUTC_LOG(p->n_type,fp,OSIO_NTYPE);
                 writeptr(cvoptr(car(p)));
                 writeptr(cvoptr(cdr(p)));
                 foff++;
@@ -139,7 +140,7 @@ int xlisave(fname)
     }
 
     /* write the terminator */
-    OSPUTC(FREE,fp);
+    OSPUTC_LOG(FREE,fp,OSIO_NTYPE);
     writeptr((OFFTYPE)0);
 
     /* write out data portion of SYMBOL/VECTOR/OBJECT/STRING/CLOSURE nodes */
@@ -165,12 +166,12 @@ int xlisave(fname)
                 {   /* UGLY, but we gotta do it */
                     char FAR *strp= (char FAR *)(getbignumarray(p));
                     max = (getbignumsize(p)+1)*sizeof(BIGNUMDATA);
-                    while (max--) OSPUTC(*strp++, fp);
+                    while (max--) OSPUTC_LOG(*strp++, fp,OSIO_BIGNUM);
                     break;
                 }
 #else
                 max = (getbignumsize(p)+1)*sizeof(BIGNUMDATA);
-                OSWRITE(getbignumarray(p),1,max,fp);
+                OSWRITE_LOG(getbignumarray(p),1,max,fp,OSIO_BIGNUM);
                 break;
 #endif
 #endif
@@ -179,20 +180,20 @@ int xlisave(fname)
                 {   /* UGLY, but we gotta do it */
                     char FAR *strp= getstring(p);
                     max = getslength(p)+1;
-                    while (max--) OSPUTC(*strp++, fp);
+                    while (max--) OSPUTC_LOG(*strp++, fp,OSIO_STRING);
                     break;
                 }
 #else
                 max = getslength(p)+1;
-                OSWRITE(getstring(p),1,max,fp);
+                OSWRITE_LOG(getstring(p),1,max,fp,OSIO_STRING);
                 break;
 #endif
 #ifdef FILETABLE
             case STREAM:
                 if (getfile(p) > CONSOLE ) {
-                    OSWRITE(filetab[getfile(p)].tname,1,FNAMEMAX,fp);
+                    OSWRITE_LOG(filetab[getfile(p)].tname,1,FNAMEMAX,fp,OSIO_FILNAM);
                     *(long *)buf = OSTELL(getfile(p));
-                    OSWRITE(buf,1,sizeof(long),fp);
+                    OSWRITE_LOG(buf,1,sizeof(long),fp,OSIO_FILPOS);
                 }
                 break;
 #endif
@@ -232,7 +233,7 @@ int xlirestore(fname)
         return (FALSE);
 
     /* Check for file validity  TAA MOD */
-    if (readptr() != (OFFTYPE) (ftabsize+1)) {
+    if (readptr() != (OFFTYPE) (ftabsize+XLWKSVERIFYOFFSET)) {
         OSCLOSE(fp);    /* close it -- we failed */
         return (FALSE);
     }
@@ -292,7 +293,7 @@ int xlirestore(fname)
 #endif
 
     /* read each node */
-    while ((type = OSGETC(fp)) >= 0)
+    while ((type = OSGETC_LOG(fp, OSIO_NTYPE)) >= 0)
         switch (type) {
         case FREE:
             if ((off = readptr()) == (OFFTYPE)0)
@@ -347,7 +348,7 @@ done:
                     p->n_vdata = getvspace(p,stow_size(getbignumsize(p)+1));
                     chp = (char FAR *)getbignumarray(p);
                     while (max--) {
-                        if ((ch = OSGETC(fp)) != EOF) *chp++ = ch;
+                        if ((ch = OSGETC_LOG(fp,OSIO_BIGNUM)) != EOF) *chp++ = ch;
                         else xlfatal("image file corrupted");
                     }
                     break;
@@ -355,7 +356,7 @@ done:
 #else
                 max =  (getbignumsize(p)+1)*sizeof(BIGNUMDATA);
                 p->n_vdata = getvspace(p,stow_size(getbignumsize(p)+1));
-                if (OSREAD(getbignumarray(p),1,max,fp)!=max)
+                if (OSREAD_LOG(getbignumarray(p),1,max,fp,OSIO_BIGNUM)!=max)
                     xlfatal("image file corrupted");
                 break;
 #endif
@@ -368,7 +369,7 @@ done:
                     p->n_string = (char FAR*)getvspace(p,btow_size(max));
                     chp = getstring(p);
                     while (max--) {
-                        if ((ch = OSGETC(fp)) != EOF) *chp++ = ch;
+                        if ((ch = OSGETC_LOG(fp,OSIO_STRING)) != EOF) *chp++ = ch;
                         else xlfatal("image file corrupted");
                     }
                     break;
@@ -376,7 +377,7 @@ done:
 #else
                 max = getslength(p)+1;
                 p->n_string = (char *)getvspace(p,btow_size(max));
-                if (OSREAD(getstring(p),1,max,fp)!=max)
+                if (OSREAD_LOG(getstring(p),1,max,fp,OSIO_STRING)!=max)
                     xlfatal("image file corrupted");
                 break;
 #endif
@@ -386,8 +387,8 @@ done:
                     long fpos;
                     FILEP f;
 
-                    if (OSREAD(buf, 1, FNAMEMAX, fp) != FNAMEMAX ||
-                        OSREAD(&fpos, 1, sizeof(long), fp) != sizeof(long))
+                    if (OSREAD_LOG(buf, 1, FNAMEMAX, fp,OSIO_FILNAM) != FNAMEMAX ||
+                        OSREAD_LOG(&fpos, 1, sizeof(long), fp,OSIO_FILPOS) != sizeof(long))
                         xlfatal("image file corrupted");
                     /* open file in same type, file must exist to succeed */
                     f = ((p->n_sflags & S_BINARY)? OSBOPEN : OSAOPEN)
@@ -411,7 +412,7 @@ done:
             }
     }
 
-    if (OSREAD(buf, 1, 1, fp) != 0) /* file too long! */
+    if (OSREAD_LOG(buf, 1, 1, fp,OSIO_BYTE) != 0) /* file too long! */
         xlfatal("image file corrupted--too long");
 
     /* close the input file */
@@ -465,7 +466,7 @@ LOCAL VOID NEAR freeimage()
 LOCAL VOID NEAR setoffset()
 {
     if (off != foff) {
-        OSPUTC(FREE,fp);
+        OSPUTC_LOG(FREE,fp,OSIO_NTYPE);
         writeptr(off);
         foff = off;
     }
@@ -479,14 +480,14 @@ LOCAL VOID NEAR writenode(node)
     char buf[sizeof(union ninfo)];
     MEMCPY(buf, &node->n_info, sizeof(union ninfo));
 #endif
-    OSPUTC(node->n_type,fp);
+    OSPUTC_LOG(node->n_type,fp,OSIO_NTYPE);
 #ifdef MEDMEM
-    OSWRITE(buf, sizeof(union ninfo), 1, fp);
+    OSWRITE_LOG(buf, sizeof(union ninfo), 1, fp,OSIO_NINFO);
 #else
-    OSWRITE(&node->n_info, sizeof(union ninfo), 1, fp);
+    OSWRITE_LOG(&node->n_info, sizeof(union ninfo), 1, fp,OSIO_NINFO);
 #endif
 #ifdef ALIGN32
-    if (node->n_type == SYMBOL) OSPUTC(node->n_spflags,fp);
+    if (node->n_type == SYMBOL) OSPUTC_LOG(node->n_spflags,fp,OSIO_SPFLAGS);
 #endif
     foff++;
 }
@@ -495,7 +496,7 @@ LOCAL VOID NEAR writenode(node)
 LOCAL VOID NEAR writeptr(off)
   OFFTYPE off;
 {
-    OSWRITE(&off, sizeof(OFFTYPE), 1, fp);
+    OSWRITE_LOG(&off, sizeof(OFFTYPE), 1, fp,OSIO_OFFTYPE);
 }
 
 /* readnode - read a node */
@@ -508,15 +509,15 @@ LOCAL VOID NEAR readnode(type,node)
 
      node->n_type = (char) type;
 #ifdef MEDMEM
-    if (OSREAD(buf, sizeof(union ninfo), 1, fp) != 1)
+    if (OSREAD_LOG(buf, sizeof(union ninfo), 1, fp,OSIO_NINFO) != 1)
         xlfatal("image file corrupted");
     MEMCPY(&node->n_info, buf, sizeof(union ninfo));
 #else
-    if (OSREAD(&node->n_info, sizeof(union ninfo), 1, fp) != 1)
+    if (OSREAD_LOG(&node->n_info, sizeof(union ninfo), 1, fp, OSIO_NINFO) != 1)
         xlfatal("image file corrupted");
 #endif
 #ifdef ALIGN32
-    if (type == SYMBOL) node->n_spflags = (char) OSGETC(fp);
+    if (type == SYMBOL) node->n_spflags = (char) OSGETC_LOG(fp,OSIO_SPFLAGS);
 #endif
 }
 
@@ -524,7 +525,7 @@ LOCAL VOID NEAR readnode(type,node)
 LOCAL OFFTYPE NEAR readptr()
 {
     OFFTYPE off;
-        if (OSREAD(&off, sizeof(OFFTYPE), 1, fp) != 1)
+        if (OSREAD_LOG(&off, sizeof(OFFTYPE), 1, fp,OSIO_OFFTYPE) != 1)
             xlfatal("image file corrupted");
     return (off);
 }

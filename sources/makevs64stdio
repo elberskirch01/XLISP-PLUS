@@ -4,12 +4,14 @@
 OFILES=xlisp.obj xlbfun.obj xlcont.obj xldbug.obj xldmem.obj xleval.obj \
 xlfio.obj xlglob.obj xlimage.obj xlinit.obj xlio.obj xljump.obj xllist.obj \
 xlmath.obj xlobj.obj xlpp.obj xlprin.obj xlread.obj xlstr.obj xlsubr.obj \
-xlsym.obj xlsys.obj xlseq.obj xlstruct.obj xlmath2.obj vsstdiostuff.obj \
+xlsym.obj xlsys.obj xlseq.obj xlstruct.obj xlmath2.obj xlfiltab.obj vsstdiostuff.obj \
 xlmath3.obj xlbignum.obj
 
 #For WIN64 VS2022/2026
-CFLAGS = -DMSC -DXLVS2022 -DXLSTDIO -DXLWIN64 -DXLIFIX64 \
-    -DXLPTR64 -DXLADAPT64CFG="\"vs64stdio"\" -DSTSZ=16384
+CFLAGS = -DMSC -DWIN32 -DXLVS2022 -DXLSTDIO -DXLWIN64 -DXLIFIX64 \
+    -DXLPTR64 -DXLADAPT64CFG="\"vs64stdio"\" \
+    -DXLFILTAB_SEPARATED -DOSIONOTDIRECT \
+    -DSTSZ=16384
 
 CC = cl
 

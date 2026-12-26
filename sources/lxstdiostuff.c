@@ -111,7 +111,6 @@ LVAL
 xsystem(void)
 {
 #if 0
-    char *          getenv();
     char           *comstr;
     LVAL            command;
     int             result;
@@ -181,7 +180,6 @@ char *stackbase;
 /* -- osinit - initialize */
 VOID osinit(char *banner)
 {
-        char *getenv();
 
 #ifdef STSZ
 	char foo;
@@ -247,8 +245,6 @@ long osrand(rseed)
 }
 
 #ifdef FILETABLE
-extern VOID gc();
-
 int truename(name, rname)
 char        *name,*rname;
 {
@@ -311,71 +307,12 @@ char        *name,*rname;
     
     return TRUE;
 }
-
-int getslot()
-{
-    int i=0;
-    
-    for (; i < FTABSIZE; i++)   /* look for available slot */
-        if (filetab[i].fp == NULL) return i;
-    
-    gc();   /* is this safe??????? */
-
-    for (; i < FTABSIZE; i++) /* try again -- maybe one has been freed */
-        if (filetab[i].fp == NULL) return i;
-
-    xlfail("too many open files");
-    
-    return 0;   /* never returns */
-}
-
-
-FILEP osopen(name, mode)
-  char *name, *mode;
-{
-    int i=getslot();
-    char namebuf[FNAMEMAX+1];
-    FILE *fp;
-    
-    if (!truename((char *)name, namebuf))
-        strcpy(namebuf, name);  /* should not happen */
-
-    if ((filetab[i].tname = (char *)malloc(strlen(namebuf)+1)) == NULL) {
-        xlfail("insufficient memory");
-    }
-    
-    
-    if ((fp = fopen(name,mode)) == NULL) {
-        free(filetab[i].tname);
-        return CLOSED;
-    }
-
-    filetab[i].fp = fp;
-
-    strcpy(filetab[i].tname, namebuf);
-
-    return i;
-}
-    
-void osclose(f)
-  FILEP f;
-{
-    if (filetab[f].fp != NULL)
-        fclose(filetab[f].fp);
-    /* remind stdin/stdout/stderr */
-    if (f>2 && filetab[f].tname != NULL)
-        free(filetab[f].tname);
-    filetab[f].tname = NULL;
-    filetab[f].fp = NULL;
-}
-    
 #endif
 
 #ifdef PATHNAMES
 /* ospopen - open using a search path */
 FILEP ospopen(char *name, int ascii)
 {
-    char *getenv();
     FILEP fp;
     char *path = getenv(PATHNAMES);
     char *newnamep;
